@@ -2,7 +2,7 @@ name: Flutter CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, fix/android-termux-bridge]
   pull_request:
 
 permissions:
@@ -17,8 +17,8 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           # Pinned to the SDK the project is developed and verified against
-          # (see README). Newer stable SDKs now flag `package:flutter/material.dart`
-          # as deprecated in favour of `material_ui`, which this project does not
+          # (see README). Newer stable SDKs now flag package:flutter/material.dart
+          # as deprecated in favour of material_ui, which this project does not
           # depend on yet, so an unpinned "stable" turns CI red without a code bug.
           flutter-version: "3.41.9"
           channel: stable
@@ -78,7 +78,7 @@ jobs:
 
   bridge:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: bridge
@@ -106,6 +106,24 @@ jobs:
         env:
           CGO_ENABLED: "0"
         run: go build -o /tmp/blorple-bridge .
+      - name: Build Android ARM64 bridge binary
+        env:
+          GOOS: android
+          GOARCH: arm64
+          CGO_ENABLED: "0"
+        run: |
+          mkdir -p dist
+          go build -trimpath -ldflags="-s -w" -o dist/blorple-bridge-android-arm64 .
+          go test -c -o dist/blorple-bridge-android-arm64.test .
+          file dist/blorple-bridge-android-arm64
+          readelf -h dist/blorple-bridge-android-arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blorple-bridge-android-arm64
+          path: |
+            bridge/dist/blorple-bridge-android-arm64
+            bridge/dist/blorple-bridge-android-arm64.test
+          if-no-files-found: error
       - name: Syntax-check setup.sh
         working-directory: .
         run: bash -n webapp/public/setup.sh
